@@ -25,9 +25,9 @@ struct ForgejoClient: Sendable {
 
     let baseURL: URL
     let token: String?
-    var session: URLSession = .shared
+    var session: URLSession = .current
 
-    init(host: String, token: String?, session: URLSession = .shared) {
+    init(host: String, token: String?, session: URLSession = .current) {
         // A host is stored as typed in Settings: "forge.example.com" or a full URL.
         let text = host.contains("://") ? host : "https://" + host
         baseURL = URL(string: text) ?? URL(string: "https://invalid.invalid")!

@@ -207,7 +207,7 @@ enum PermissionProbe {
 struct RestAPI: Sendable {
     let base: URL
     let headers: [String: String]
-    var session: URLSession = .shared
+    var session: URLSession = .current
 
     /// The base and the path as given: an escape already in the path stays
     /// one ("group%2Fproject" is how GitLab names a project); spaces and
