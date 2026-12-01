@@ -30,6 +30,9 @@ final class LogFollower {
     /// Every line, in order.
     var lines: [LogLine] { steps.isEmpty ? whole : steps.flatMap(\.lines) }
 
+    /// The server whose web pages have the log, for who signs in there.
+    var signIn: String?
+
     private var task: Task<Void, Never>?
 
     func follow(_ target: LogTarget, client: any ForgeService) {
@@ -38,6 +41,7 @@ final class LogFollower {
         whole = []
         state = .unknown
         error = nil
+        signIn = nil
         live = true
         loaded = false
         logAfterJob = !client.hasLiveLogs
@@ -61,6 +65,7 @@ final class LogFollower {
                 }
                 let finished = job?.state.isFinished ?? false
                 var failure: String?
+                var signIn: String?
                 var fresh: [LogLine] = []
                 let jobSteps = stepsWork ? (job?.steps ?? []) : []
                 // Steps known, their logs not: the whole log, split by time.
@@ -75,6 +80,7 @@ final class LogFollower {
                         return
                     } catch {
                         failure = error.localizedDescription
+                        if case ForgeWebSession.Failure.signInNeeded(let host) = error { signIn = host }
                     }
                     if finished { fresh += tail.flush() }
                 } else {
@@ -111,6 +117,7 @@ final class LogFollower {
                 guard let self, !Task.isCancelled else { return }
                 if let job { self.state = job.state }
                 self.error = failure
+                self.signIn = signIn
                 if !splitSteps.isEmpty {
                     if !fresh.isEmpty { self.whole.append(contentsOf: fresh) }
                     let updated = Self.split(self.whole, into: splitSteps)

@@ -1701,7 +1701,9 @@ struct WebSignInSheet: View {
 
     var body: some View {
         SheetFrame(title: "Sign in to \(host)", symbol: "person.badge.key") {
-            Text("This server's Forgejo has no API to run pipelines again, only its web pages. Sign in once here, the way you do in a browser (tick “Remember this device”), and GitNest View re-runs jobs itself from then on. The session stays in GitNest View; Settings → Servers can forget it.")
+            Text(model.isGitea(host)
+                 ? "Gitea's API does not give out the logs of pipelines in private repositories, only its web pages do. Sign in once here, the way you do in a browser (tick “Remember this device”), and GitNest View shows the logs from then on. The session stays in GitNest View; Settings → Servers can forget it."
+                 : "This server's Forgejo has no API to run pipelines again, only its web pages. Sign in once here, the way you do in a browser (tick “Remember this device”), and GitNest View re-runs jobs itself from then on. The session stays in GitNest View; Settings → Servers can forget it.")
                 .font(.system(size: 12)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             WebSignInView(host: host) {
                 let next = model.afterWebSignIn

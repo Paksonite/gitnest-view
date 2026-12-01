@@ -95,9 +95,9 @@ private struct WebSessionRow: View {
     @State private var signedIn: Bool?
 
     var body: some View {
-        LabeledContent("Re-run pipelines") {
+        LabeledContent(model.isGitea(host) ? "Pipeline logs" : "Re-run pipelines") {
             HStack(spacing: 8) {
-                Text(signedIn == nil ? "…" : signedIn == true ? "through the web pages, signed in" : "through the web pages, sign in on first re-run")
+                Text(signedIn == nil ? "…" : signedIn == true ? "through the web pages, signed in" : model.isGitea(host) ? "through the web pages, sign in for private repositories" : "through the web pages, sign in on first re-run")
                     .foregroundStyle(.secondary)
                 if signedIn == true {
                     Button("Sign Out") {
@@ -111,7 +111,8 @@ private struct WebSessionRow: View {
                 }
             }
         }
-        .help("This Forgejo has no API to run pipelines again (it came with Forgejo 17): GitNest View keeps a web session for it")
+        .help(model.isGitea(host) ? "Gitea's API does not give out pipeline logs: GitNest View keeps a web session for them"
+              : "This Forgejo has no API to run pipelines again (it came with Forgejo 17): GitNest View keeps a web session for it")
         .task(id: model.sheet) { signedIn = await ForgeWebSession.signedIn(host) }
     }
 }

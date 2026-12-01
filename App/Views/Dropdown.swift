@@ -130,10 +130,29 @@ struct DropdownItem: View {
     var checked = false
     var monospaced = false
     var disabled = false
+    /// Shows a bin at the end of the row, for what the row names.
+    var delete: (() -> Void)?
     let action: () -> Void
     @Environment(DropdownCenter.self) private var center
 
     var body: some View {
+        HStack(spacing: 0) {
+            row
+            if let delete {
+                Button("Delete \(title)", systemImage: "trash") {
+                    center.close()
+                    delete()
+                }
+                .labelStyle(.iconOnly).buttonStyle(.plain)
+                .font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                .frame(width: 26, height: 28).contentShape(Rectangle())
+                .help("Delete \(title)")
+            }
+        }
+        .hoverBackground(radius: 5)
+    }
+
+    private var row: some View {
         Button {
             center.close()
             action()
@@ -162,6 +181,5 @@ struct DropdownItem: View {
         }
         .buttonStyle(.plain)
         .disabled(disabled)
-        .hoverBackground(radius: 5)
     }
 }

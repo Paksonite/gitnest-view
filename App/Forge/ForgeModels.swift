@@ -319,6 +319,11 @@ struct WorkflowJob: Decodable, Identifiable, Hashable, Sendable {
     var htmlURL: String?
     /// Only in the answer for a single job.
     var steps: [Step]?
+    /// The job's place in its run and its times, where the server tells them
+    /// otherwise than by steps (Gitea).
+    var index: Int?
+    var started: Date?
+    var stopped: Date?
 
     struct Step: Decodable, Identifiable, Hashable, Sendable {
         var number: Int
@@ -350,8 +355,8 @@ struct WorkflowJob: Decodable, Identifiable, Hashable, Sendable {
 
     /// From its first step's start to its last step's end (now while it runs).
     var duration: String? {
-        guard let steps, let start = steps.compactMap(\.started).min() else { return nil }
-        let end = state.isFinished ? (steps.compactMap(\.stopped).max() ?? start) : Date.now
+        guard let start = steps?.compactMap(\.started).min() ?? started else { return nil }
+        let end = state.isFinished ? (steps?.compactMap(\.stopped).max() ?? stopped ?? start) : Date.now
         let seconds = max(0, Int(end.timeIntervalSince(start)))
         if seconds < 60 { return "\(seconds)s" }
         if seconds < 3600 { return "\(seconds / 60)m \(String(format: "%02d", seconds % 60))s" }

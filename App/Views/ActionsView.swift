@@ -229,7 +229,8 @@ struct ActionsView: View {
                     .needsWrite()
                     .disabled(working)
                     .fixedSize()
-                    .help(model.supportsRerun(model.workspace?.host) ? "Run all jobs of this run again"
+                    .help(model.isGitea(model.workspace?.host) ? "Open the run in the browser: Gitea's API cannot run it again"
+                          : model.supportsRerun(model.workspace?.host) ? "Run all jobs of this run again"
                           : "Run all jobs of this run again (through the server's web pages: Forgejo before 17 has no API for it)")
             } else {
                 Button("Cancel", systemImage: "stop.fill") { act(.cancel, run) }
