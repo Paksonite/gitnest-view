@@ -219,6 +219,10 @@ struct OverviewView: View {
                         }
                         Button("Changes") { model.repoTab = .changes }.buttonStyle(ChipButtonStyle())
                         Button("Resources") { model.repoTab = .resources }.buttonStyle(ChipButtonStyle())
+                        Spacer(minLength: 0)
+                        Button("Remove Local Clone…", systemImage: "trash") { Task { await model.askRemoveClone(repo) } }
+                            .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Theme.secondary)
+                            .help("Move the local clone to the Trash")
                     }
                 }
             } else {

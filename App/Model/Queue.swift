@@ -213,7 +213,7 @@ extension AppModel {
     /// branch lacks, with the open release pull request if there is one.
     /// Reads only: a few repositories at a time.
     func releaseCandidates(head: String = "develop", progress: (@MainActor (Int, Int) -> Void)? = nil) async -> [ReleaseCandidate] {
-        let targets = repos.filter { $0.empty != true }
+        let targets = repos.filter { $0.empty != true && $0.archived != true }
         var found: [ReleaseCandidate] = []
         var done = 0
         await withTaskGroup(of: ReleaseCandidate?.self) { group in

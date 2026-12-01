@@ -356,6 +356,10 @@ struct SidebarView: View {
             items.append(.header("Everything else", groups.rest.count))
         }
         items += groups.rest.map { .repo($0, quiet: groups.attention != nil) }
+        if !groups.archived.isEmpty {
+            items.append(.header("Archived", groups.archived.count))
+            items += groups.archived.map { .repo($0, quiet: true) }
+        }
         return items
     }
 
@@ -558,6 +562,10 @@ struct RepoRow: View, Equatable {
                     + Text(name.rest).foregroundStyle(cloned ? Theme.text : Theme.secondary))
                     .lineLimit(1)
                     .truncationMode(.middle)
+                if repo.archived == true {
+                    Image(systemName: "archivebox").font(.system(size: 10)).foregroundStyle(Theme.yellow)
+                        .help("Archived on the server: read-only").accessibilityLabel("Archived")
+                }
                 Spacer(minLength: 4)
                 AttentionBadges(reasons: reasons)
                 if let pulls = repo.openPulls, pulls > 0 {
@@ -602,7 +610,7 @@ struct RepoRow: View, Equatable {
                 if !Task.isCancelled { model.prefetch(repo) }
             }
         }
-        .help(reasons.isEmpty ? repo.name : reasons.map { "\(AttentionBadges.look($0)): \(AttentionBadges.meaning($0))" }.joined(separator: "\n"))
+        .help(reasons.isEmpty ? repo.name + (repo.archived == true ? " (archived on the server)" : "") : reasons.map { "\(AttentionBadges.look($0)): \(AttentionBadges.meaning($0))" }.joined(separator: "\n"))
         .contextMenu {
             Button(pinned ? "Unpin" : "Pin to the Top") { model.togglePin(repo) }
             Divider()
@@ -610,6 +618,7 @@ struct RepoRow: View, Equatable {
                 Button("Show in Finder") {
                     if let clone = model.clone(of: repo) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: clone.path)]) }
                 }
+                Button("Remove Local Clone…") { Task { await model.askRemoveClone(repo) } }
             } else {
                 Button("Clone") { Task { await model.clone(repo) } }
             }

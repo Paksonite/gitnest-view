@@ -682,10 +682,10 @@ struct GetAllSheet: View {
     @State private var working = false
 
     var body: some View {
-        let missing = model.repos.filter { model.clone(of: $0) == nil && $0.empty != true }
+        let missing = model.repos.filter { model.clone(of: $0) == nil && $0.empty != true && $0.archived != true }
         let cloned = model.repos.count { model.clone(of: $0) != nil }
         SheetFrame(title: "Get all of \(model.workspace?.title ?? "the workspace")", symbol: "square.and.arrow.down.on.square") {
-            Text("\(model.repos.count) repositories: \(cloned) cloned here, \(missing.count) not yet\(model.repos.count { $0.empty == true } > 0 ? ", \(model.repos.count { $0.empty == true }) empty" : "").")
+            Text("\(model.repos.count) repositories: \(cloned) cloned here, \(missing.count) not yet\(model.repos.count { $0.empty == true } > 0 ? ", \(model.repos.count { $0.empty == true }) empty" : "")\(model.repos.count { $0.archived == true && model.clone(of: $0) == nil } > 0 ? ", \(model.repos.count { $0.archived == true && model.clone(of: $0) == nil }) archived (left out)" : "").")
                 .foregroundStyle(Theme.secondary)
             if let folder = model.workdir {
                 Label("New clones go to \(folder)/\(model.workspace?.host ?? "server")/\(model.workspace?.owner ?? "owner")/", systemImage: "folder")

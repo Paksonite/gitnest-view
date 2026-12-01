@@ -66,7 +66,7 @@ struct GitLabClient: ForgeService {
     }
 
     func repositories(org: String) async throws -> [ForgeRepo] {
-        let query: [URLQueryItem] = [.init(name: "include_subgroups", value: "true"), .init(name: "archived", value: "false"),
+        let query: [URLQueryItem] = [.init(name: "include_subgroups", value: "true"),
                                      .init(name: "order_by", value: "last_activity_at"), .init(name: "with_shared", value: "false"),
                                      .init(name: "statistics", value: "true")]
         do {
@@ -78,7 +78,7 @@ struct GitLabClient: ForgeService {
     }
 
     func userRepositories() async throws -> [ForgeRepo] {
-        try await list("projects", query: [.init(name: "membership", value: "true"), .init(name: "archived", value: "false"),
+        try await list("projects", query: [.init(name: "membership", value: "true"),
                                           .init(name: "order_by", value: "last_activity_at"), .init(name: "statistics", value: "true")], maxPages: 5).compactMap(Self.repo)
     }
 

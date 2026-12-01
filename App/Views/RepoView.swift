@@ -199,7 +199,7 @@ struct RepoHeader: View {
             if repo.isPrivate == true {
                 Image(systemName: "lock").font(.system(size: 10)).foregroundStyle(Theme.tertiary).help("Private")
             }
-            if repo.archived == true { Badge(text: "Archived", color: Theme.yellow) }
+            if repo.archived == true { Badge(text: "Archived", color: Theme.yellow).help("Archived on the server: it can be read, not changed") }
             if let clone {
                 BranchMenu(repo: repo, clone: clone)
                 LocalState(repo: clone)
