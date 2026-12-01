@@ -383,7 +383,7 @@ private struct BranchesBrowser: View {
                                             Button("Delete", systemImage: "trash") {
                                                 model.confirm(title: "Delete \(short) on the server?", message: "Everyone loses the branch \(short). Its pull request, if any, closes.",
                                                               button: "Delete", destructive: true) {
-                                                    Task { await model.deleteBranch(short, remote: true, in: repo) }
+                                                    Task { await model.deleteBranch(branch.name, remote: true, in: repo) }
                                                 }
                                             }
                                             .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Theme.secondary)
@@ -451,11 +451,13 @@ private struct LocalBranchRow: View {
                     DropdownItem(title: branch.upstream.isEmpty ? "Publish" : "Push", symbol: "arrow.up") { Task { await model.push(repo) } }
                 }
                 DropdownItem(title: "New Branch from Here…", symbol: "plus") { model.sheet = .newBranch(repo, base: branch.name) }
-                if !branch.current {
-                    DropdownDivider()
-                    DropdownItem(title: "Delete…", symbol: "trash") { delete() }
-                }
             }
+            Button("Delete \(branch.name)", systemImage: "trash") { model.askDeleteBranch(branch, in: repo) }
+                .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Theme.secondary)
+                .frame(width: 18)
+                .opacity(branch.name == (repo.defaultBranch ?? "main") ? 0 : 1)
+                .disabled(branch.name == (repo.defaultBranch ?? "main"))
+                .help("Delete the local branch \(branch.name)")
         }
         .padding(.horizontal, 6)
         .frame(height: 34)
@@ -469,16 +471,6 @@ private struct LocalBranchRow: View {
         if branch.ahead > 0 { parts.append("↑\(branch.ahead)") }
         if branch.behind > 0 { parts.append("↓\(branch.behind)") }
         return parts.joined(separator: " ")
-    }
-
-    private func delete() {
-        model.confirm(title: "Delete \(branch.name)?",
-                      message: branch.ahead > 0 || branch.upstream.isEmpty
-                        ? "It has commits that are not on the server; they stay reachable from the reflog for a while."
-                        : "The branch is on the server too; only the local copy goes.",
-                      button: "Delete", destructive: true) {
-            Task { await model.deleteBranch(branch.name, force: true, in: repo) }
-        }
     }
 }
 

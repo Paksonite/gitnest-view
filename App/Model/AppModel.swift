@@ -1333,8 +1333,10 @@ final class AppModel {
         }
         var run = matching(forge[slug.key]?.runs ?? [])
         if run == nil { run = matching((try? await client.runs(slug, limit: 50)) ?? []) }
-        guard let run, let jobs = try? await client.jobs(slug, run: run.id), jobs.indices.contains(reference.jobIndex) else { return nil }
-        let job = jobs[reference.jobIndex]
+        guard let run, let jobs = try? await client.jobs(slug, run: run.id) else { return nil }
+        // Gitea tells the places; elsewhere the list is in their order.
+        guard let job = jobs.first(where: { $0.index == reference.jobIndex })
+                ?? (jobs.indices.contains(reference.jobIndex) ? jobs[reference.jobIndex] : nil) else { return nil }
         return (job.id, run.id, job.htmlURL)
     }
 
@@ -1422,8 +1424,16 @@ final class AppModel {
 
     enum RunAction { case rerun, cancel }
 
+    /// Where the API cannot run again or cancel (Gitea): the page that can.
+    func openPipeline(_ page: String?) {
+        guard let url = page.flatMap(URL.init) else { return }
+        openExternal(url)
+        toast("Gitea's API cannot do this: the pipeline is open in the browser", .info)
+    }
+
     func perform(_ action: RunAction, on run: WorkflowRun, in repo: ForgeRepo) async {
         guard let slug = slug(repo), let client = client(for: slug.host) else { return }
+        if isGitea(slug.host) { return openPipeline(run.htmlURL) }
         if action == .rerun, !supportsRerun(slug.host) {
             await onWebPages(slug.host, success: "Run #\(run.number) starts again") { [weak self] in
                 try await self?.rerunOnWeb(slug, run: run, job: nil)
@@ -1447,6 +1457,7 @@ final class AppModel {
 
     func rerun(_ job: WorkflowJob, of run: WorkflowRun? = nil, in repo: ForgeRepo) async {
         guard let slug = slug(repo), let client = client(for: slug.host) else { return }
+        if isGitea(slug.host) { return openPipeline(job.htmlURL ?? run?.htmlURL) }
         if !supportsRerun(slug.host) {
             await onWebPages(slug.host, success: "\(job.name) starts again") { [weak self] in
                 guard let self else { return }

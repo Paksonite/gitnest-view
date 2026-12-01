@@ -95,6 +95,13 @@ extension AppModel {
         return major >= 17
     }
 
+    /// Gitea, not Forgejo: no API to run again or cancel a pipeline, and its
+    /// web forms want a page's own token, so those open in the browser.
+    func isGitea(_ host: String?) -> Bool {
+        guard let host, let account = accounts.first(where: { $0.host == host }), account.forgeKind == .forgejo else { return false }
+        return GiteaTask.isGitea(version: account.serverVersion ?? "")
+    }
+
     static let readOnlyNote = "This server's token is read-only: connect one with write access to repositories and issues to do this."
 
     // MARK: First run and the tour

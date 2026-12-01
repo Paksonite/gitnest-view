@@ -228,6 +228,31 @@ extension AppModel {
         }
     }
 
+    /// Asks, then deletes a local branch. The one checked out is left first:
+    /// the app switches to the default branch and pulls it.
+    func askDeleteBranch(_ branch: LocalBranch, in repo: ForgeRepo) {
+        let base = repo.defaultBranch ?? "main"
+        confirm(title: "Delete \(branch.name)?",
+                message: (branch.current ? "It is checked out: the app switches to \(base) and pulls it first. " : "") + Self.deletionNote(branch),
+                button: "Delete", destructive: true) { [weak self] in
+            Task {
+                if branch.current {
+                    if await self?.finishBranch(in: repo, into: base) == true { self?.toast("Deleted \(branch.name)") }
+                } else {
+                    await self?.deleteBranch(branch.name, force: true, in: repo)
+                }
+            }
+        }
+    }
+
+    /// What is lost with a local branch.
+    nonisolated static func deletionNote(_ branch: LocalBranch) -> String {
+        if branch.gone { return "Its branch on the server is gone, usually because it was merged. Commits only here stay reachable from the reflog for a while." }
+        if branch.upstream.isEmpty { return "It was never pushed from here: its commits may be nowhere else. They stay reachable from the reflog for a while." }
+        if branch.ahead > 0 { return "\(branch.ahead) \(branch.ahead == 1 ? "commit is" : "commits are") not on the server; they stay reachable from the reflog for a while." }
+        return "The branch is on the server too; only the local copy goes."
+    }
+
     /// The local copy of a branch just merged and deleted on the server.
     /// Checked out, it is finished: the app switches to `base` and pulls it.
     /// After a merge: a clone on the merged branch goes back to the branch it

@@ -324,7 +324,8 @@ struct BranchOptions: View {
                 DropdownDivider()
                 DropdownHeader(text: "Local")
                 ForEach(branches.local) { branch in
-                    DropdownItem(title: branch.name, detail: branch.updated, checked: branch.current, monospaced: true) {
+                    let delete: (() -> Void)? = branch.name == (repo.defaultBranch ?? "main") ? nil : { model.askDeleteBranch(branch, in: repo) }
+                    DropdownItem(title: branch.name, detail: branch.updated, checked: branch.current, monospaced: true, delete: delete) {
                         if !branch.current { Task { await model.checkout(branch, in: repo) } }
                     }
                 }

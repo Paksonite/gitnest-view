@@ -181,6 +181,14 @@ struct ForgejoClient: Sendable {
     }
 
     func runs(_ repo: RepoSlug, limit: Int = 30, headSHA: String? = nil, branch: String? = nil) async throws -> [WorkflowRun] {
+        try await forgejoOrGitea {
+            try await forgejoRuns(repo, limit: limit, headSHA: headSHA, branch: branch)
+        } gitea: {
+            try await giteaRuns(repo, limit: limit, headSHA: headSHA, branch: branch)
+        }
+    }
+
+    private func forgejoRuns(_ repo: RepoSlug, limit: Int, headSHA: String?, branch: String?) async throws -> [WorkflowRun] {
         // With "page": Forgejo 16 ignores "limit" alone here and sends every
         // run the repository ever had (megabytes, seconds).
         var query = [URLQueryItem(name: "page", value: "1"), URLQueryItem(name: "limit", value: String(limit))]
@@ -191,12 +199,20 @@ struct ForgejoClient: Sendable {
     }
 
     func jobs(_ repo: RepoSlug, run id: Int) async throws -> [WorkflowJob] {
-        try await get("repos/\(repo.owner)/\(repo.name)/actions/runs/\(id)/jobs")
+        try await forgejoOrGitea {
+            try await get("repos/\(repo.owner)/\(repo.name)/actions/runs/\(id)/jobs")
+        } gitea: {
+            try await giteaJobs(repo, run: id)
+        }
     }
 
     /// A job with its steps.
     func job(_ repo: RepoSlug, id: Int) async throws -> WorkflowJob {
-        try await get("repos/\(repo.owner)/\(repo.name)/actions/jobs/\(id)")
+        try await forgejoOrGitea {
+            try await get("repos/\(repo.owner)/\(repo.name)/actions/jobs/\(id)")
+        } gitea: {
+            try await giteaJob(repo, id: id)
+        }
     }
 
     /// The log of one step of a job after `offset` bytes; nil while the
@@ -291,6 +307,7 @@ struct ForgejoClient: Sendable {
     /// while the job runs and honours Range, so following a log costs only
     /// the new bytes. Returns nil while there is no log yet.
     func jobLog(_ repo: RepoSlug, job id: Int, from offset: Int) async throws -> Data? {
+        if await GiteaCache.shared.isGitea(baseURL) == true { return try await giteaJobLog(repo, job: id, from: offset) }
         var request = try request("repos/\(repo.owner)/\(repo.name)/actions/jobs/\(id)/logs")
         if offset > 0 {
             request.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range")

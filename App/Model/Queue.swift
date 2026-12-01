@@ -144,6 +144,7 @@ extension AppModel {
                 return false
             }
             let what = "Running \(failed.count == 1 ? "the pipeline" : "\(failed.count) pipelines") of \(slug.name) #\(pull.number) again"
+            if isGitea(slug.host) { openPipeline(failed[0].htmlURL); return false }
             guard supportsRerun(slug.host) else {
                 return await onWebPages(slug.host, success: what) { [weak self] in
                     for run in failed { try await self?.rerunOnWeb(slug, run: run, job: nil) }
@@ -171,6 +172,7 @@ extension AppModel {
             let checked = forge[slug.key]?.statuses[pull.head.sha]?.sha ?? pull.head.sha
             let failed = try await client.runs(slug, limit: 10, headSHA: checked).filter { $0.state == .failure }
             guard !failed.isEmpty else { return toast("No failed pipeline to run again on #\(pull.number)", .info) }
+            if isGitea(slug.host) { return openPipeline(failed[0].htmlURL) }
             guard supportsRerun(slug.host) else {
                 await onWebPages(slug.host, success: "Running \(failed.count == 1 ? "the pipeline" : "\(failed.count) pipelines") of #\(pull.number) again") { [weak self] in
                     for run in failed { try await self?.rerunOnWeb(slug, run: run, job: nil) }

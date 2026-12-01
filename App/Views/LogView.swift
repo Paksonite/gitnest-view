@@ -28,6 +28,15 @@ struct LogPane: View {
             HLine()
             if !follower.loaded {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let host = follower.signIn, follower.lines.isEmpty {
+                EmptyState("Sign in to see the log", symbol: "person.badge.key",
+                           message: "Gitea's API does not give out the logs of private repositories; its web pages do.") {
+                    Button("Sign In to \(host)…") {
+                        model.afterWebSignIn = { follow() }
+                        model.sheet = .webSignIn(host: host)
+                    }
+                    .buttonStyle(ChipButtonStyle(prominent: true))
+                }
             } else if follower.lines.isEmpty, follower.steps.isEmpty {
                 EmptyState(
                     follower.live ? "Waiting for output…" : "This job has no log",
@@ -94,11 +103,15 @@ struct LogPane: View {
             }
         }
         .task(id: target) {
-            guard let client = model.client(for: target.repo.host) else { return }
             chosen = [:]
-            follower.follow(target, client: client)
+            follow()
         }
         .onDisappear { follower.stop() }
+    }
+
+    private func follow() {
+        guard let client = model.client(for: target.repo.host) else { return }
+        follower.follow(target, client: client)
     }
 
     private var header: some View {

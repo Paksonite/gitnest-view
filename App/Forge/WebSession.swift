@@ -2,8 +2,8 @@ import Foundation
 import SwiftUI
 import WebKit
 
-/// Forgejo before 17 has no API to run a pipeline again: only its web pages
-/// can. The app keeps a web session of its own for such a server (the user
+/// Forgejo before 17 has no API to run a pipeline again, and Gitea none to
+/// find a job's log: only their web pages can. The app keeps a web session of its own for such a server (the user
 /// signs in once, in the app's window, the way they sign in in a browser) and
 /// posts the same form the page's Re-run button posts.
 ///
@@ -17,7 +17,7 @@ enum ForgeWebSession {
 
         var errorDescription: String? {
             switch self {
-            case .signInNeeded(let host): "Sign in to \(host) in GitNest View to run pipelines again there."
+            case .signInNeeded(let host): "Sign in to \(host) in GitNest View: its API cannot do this, only its web pages."
             case .refused(let host, let status): "\(host) did not run it again (HTTP \(status))."
             }
         }
@@ -92,7 +92,7 @@ enum ForgeWebSession {
     }
 }
 
-private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+final class NoRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest) async -> URLRequest? { nil }
 }
