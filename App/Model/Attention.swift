@@ -96,10 +96,12 @@ extension AppModel {
             if clone.changes > 0 { reasons.append(.changes(clone.changes)) }
         }
         let branch = repo.defaultBranch ?? "main"
-        if let run = forgeState(repo).runs.first(where: { $0.prettyRef == branch && $0.trigger != "pull_request" }), run.state == .failure {
+        // Nothing can be run again or pushed to an archived repository.
+        let runs = repo.archived == true ? [] : forgeState(repo).runs
+        if let run = runs.first(where: { $0.prettyRef == branch && $0.trigger != "pull_request" }), run.state == .failure {
             reasons.append(.failedMain(workflow: workflowName(run, in: repo)))
         }
-        for run in Self.scheduledRuns(forgeState(repo).runs) where run.state == .failure {
+        for run in Self.scheduledRuns(runs) where run.state == .failure {
             reasons.append(.scheduledFailing(workflow: workflowName(run, in: repo)))
         }
         let fullName = repo.fullName.lowercased()
@@ -174,16 +176,19 @@ extension AppModel {
 extension AppModel {
     /// Repositories for the sidebar: with attention first, the ones that need
     /// something (most urgent first) and the rest; by name, everything in one
-    /// list (`attention` is nil).
-    func sidebarGroups(_ reasons: [ForgeRepo.ID: [AttentionReason]]) -> (attention: [ForgeRepo]?, rest: [ForgeRepo]) {
+    /// list (`attention` is nil). Archived ones that need nothing come last.
+    func sidebarGroups(_ reasons: [ForgeRepo.ID: [AttentionReason]]) -> (attention: [ForgeRepo]?, rest: [ForgeRepo], archived: [ForgeRepo]) {
         let shown = shownRepos.filter { !isPinned($0) }
-        guard sidebarByAttention else { return (nil, shown) }
+        guard sidebarByAttention else { return (nil, shown, []) }
         var urgent: [(ForgeRepo, Int)] = []
         var cloned: [ForgeRepo] = []
         var others: [ForgeRepo] = []
+        var archived: [ForgeRepo] = []
         for repo in shown {
             if let first = reasons[repo.id]?.first {
                 urgent.append((repo, first.rank))
+            } else if repo.archived == true {
+                archived.append(repo)
             } else if clone(of: repo) != nil {
                 // Clones first among the rest: they are what the user works with.
                 cloned.append(repo)
@@ -194,7 +199,7 @@ extension AppModel {
         urgent.sort { a, b in
             a.1 != b.1 ? a.1 < b.1 : a.0.name.localizedStandardCompare(b.0.name) == .orderedAscending
         }
-        return (urgent.map(\.0), cloned + others)
+        return (urgent.map(\.0), cloned + others, archived)
     }
 
     /// Why each repository needs attention (only those that do), read in

@@ -13,6 +13,8 @@ final class CannedForge: URLProtocol, @unchecked Sendable {
         var repos = 12
         /// Every n-th repository has the recorded open pull request.
         var pullEvery = 4
+        /// Names of the archived repositories.
+        var archived: Set<String> = []
         /// Path fragments answered with this status instead of the recording.
         var failing: [String: Int] = [:]
         /// Path fragments answered with this body (status 200).
@@ -68,7 +70,7 @@ final class CannedForge: URLProtocol, @unchecked Sendable {
         guard let template = (try? JSONSerialization.jsonObject(with: fixture("repos")) as? [[String: Any]])?.first else { return Data("[]".utf8) }
         let from = (page - 1) * limit
         guard from < count else { return Data("[]".utf8) }
-        let pullEvery = lock.withLock { state.pullEvery }
+        let (pullEvery, archived) = lock.withLock { (state.pullEvery, state.archived) }
         return json((from..<min(count, from + limit)).map { index -> [String: Any] in
             var repo = template
             let name = repoName(index)
@@ -76,6 +78,7 @@ final class CannedForge: URLProtocol, @unchecked Sendable {
             repo["name"] = name
             repo["full_name"] = "\(org)/\(name)"
             repo["empty"] = false
+            repo["archived"] = archived.contains(name)
             repo["has_actions"] = true
             repo["default_branch"] = "main"
             repo["open_pr_counter"] = pullEvery > 0 && index % pullEvery == 0 ? 1 : 0

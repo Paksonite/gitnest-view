@@ -242,6 +242,9 @@ struct CommandPalette: View {
                 out.append(PaletteItem(id: "cmd:editor", kind: .command, title: "Open in Editor", detail: repo.name, symbol: "chevron.left.forwardslash.chevron.right") { openClone(clone, in: .editor) })
                 out.append(PaletteItem(id: "cmd:terminal", kind: .command, title: "Open in Terminal", detail: repo.name, symbol: "terminal") { openClone(clone, in: .terminal) })
                 out.append(PaletteItem(id: "cmd:finder", kind: .command, title: "Show in Finder", detail: repo.name, symbol: "folder") { openClone(clone, in: .finder) })
+                out.append(PaletteItem(id: "cmd:removeclone", kind: .command, title: "Remove Local Clone…", detail: repo.name, symbol: "trash", keywords: "delete") {
+                    Task { await model.askRemoveClone(repo) }
+                })
                 out.append(PaletteItem(id: "cmd:branch", kind: .command, title: "New Branch…", detail: repo.name, symbol: "plus", keywords: "create checkout") {
                     model.sheet = .newBranch(repo, base: clone.branch)
                 })
@@ -294,7 +297,7 @@ struct CommandPalette: View {
             let reasons = model.attention(repo)
             let cloned = model.clone(of: repo) != nil
             out.append(PaletteItem(id: "repo:\(repo.id)", kind: .repository, title: repo.name,
-                                   detail: reasons.first?.text ?? (cloned ? "" : "not cloned"),
+                                   detail: reasons.first?.text ?? [repo.archived == true ? "archived" : nil, cloned ? nil : "not cloned"].compactMap { $0 }.joined(separator: ", "),
                                    symbol: cloned ? "folder.fill" : "folder", tint: reasons.isEmpty ? Theme.secondary : Theme.orange,
                                    keywords: repo.fullName) {
                 model.section = .repositories

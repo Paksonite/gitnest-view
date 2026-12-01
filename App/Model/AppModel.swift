@@ -253,6 +253,8 @@ final class AppModel {
     /// server and not on every refresh.
     private var tokenCache: [String: String] = [:]
     /// How the servers are reached; tests put a canned server here.
+    /// Tests put a folder of their own in the Trash's place.
+    @ObservationIgnored var moveToTrash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     @ObservationIgnored var session: URLSession = .current
     @ObservationIgnored var jiraTokenCache: (key: String, token: String)?
     @ObservationIgnored var jiraAccountID: String?
@@ -843,7 +845,7 @@ final class AppModel {
 
     /// Clones every repository of the workspace that is not cloned yet.
     func cloneAll() async {
-        await clone(repos.filter { clone(of: $0) == nil && $0.empty != true })
+        await clone(repos.filter { clone(of: $0) == nil && $0.empty != true && $0.archived != true })
     }
 
     /// Clones several repositories, a few at a time; `progress` hears each one done.
@@ -919,7 +921,7 @@ final class AppModel {
 
     /// The dots of every repository in the workspace, a few at a time.
     func refreshOverview() async {
-        let targets = repos.filter { $0.id != selection && $0.hasActions != false && $0.empty != true }
+        let targets = repos.filter { $0.id != selection && $0.hasActions != false && $0.empty != true && $0.archived != true }
         await withTaskGroup(of: Void.self) { group in
             var waiting = targets.makeIterator()
             for _ in 0..<4 {

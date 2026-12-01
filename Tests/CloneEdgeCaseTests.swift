@@ -45,6 +45,79 @@ final class CloneEdgeCaseTests: XCTestCase {
         try git("config", "branch.main.merge", "refs/heads/main")
     }
 
+    func testRemovingTheLocalClone() async throws {
+        let model = app.model
+        let repo = repo, directory = directory
+        let bin = FileManager.default.temporaryDirectory.appending(path: "gnv-bin-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: bin) }
+        model.moveToTrash = { try FileManager.default.moveItem(at: $0, to: bin.appending(path: $0.lastPathComponent)) }
+
+        // What is only here is said first.
+        try git("branch", "only-here")
+        try write("x", to: "new.txt")
+        await model.askRemoveClone(repo)
+        let question = try XCTUnwrap(model.confirmation)
+        XCTAssertTrue(question.message.contains("1 uncommitted change"), question.message)
+        XCTAssertTrue(question.message.contains("only-here"), question.message)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory.path), "asking removes nothing")
+        model.confirmation = nil
+
+        // A clone other worktrees hang on stays.
+        try git("worktree", "add", "-q", bin.appending(path: "tree").path, "only-here")
+        await model.askRemoveClone(repo)
+        XCTAssertNil(model.confirmation)
+        let kept = await model.removeClone(repo, at: directory.path)
+        XCTAssertFalse(kept)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directory.path))
+        try git("worktree", "remove", "--force", bin.appending(path: "tree").path)
+
+        // Another path than the one asked about is not removed.
+        let other = await model.removeClone(repo, at: directory.path + "-other")
+        XCTAssertFalse(other)
+
+        let removed = await model.removeClone(repo, at: directory.path)
+        XCTAssertTrue(removed)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: bin.appending(path: directory.lastPathComponent).appending(path: "new.txt").path), "it can be put back")
+        XCTAssertNil(model.clone(of: repo))
+        XCTAssertTrue(model.repos.contains { $0.id == repo.id }, "the repository stays listed")
+        XCTAssertEqual(CannedForge.writes, [], "the server is not touched")
+    }
+
+    func testAFolderThatHoldsMoreIsNotRemoved() async throws {
+        var clone = try XCTUnwrap(app.model.clone(of: repo))
+        XCTAssertNil(app.model.removalRefusal(clone))
+        clone.path = NSHomeDirectory()
+        XCTAssertNotNil(app.model.removalRefusal(clone))
+        clone.path = try XCTUnwrap(app.model.workdir)
+        XCTAssertNotNil(app.model.removalRefusal(clone))
+        clone.path = directory.deletingLastPathComponent().path
+        XCTAssertNotNil(app.model.removalRefusal(clone))
+    }
+
+    func testArchivedRepositoriesComeLast() async throws {
+        let model = app.model
+        let chosen = try XCTUnwrap(model.repos.first { model.clone(of: $0) == nil })
+        CannedForge.change { $0.archived = [chosen.name] }
+        await model.loadRepos(quiet: true)
+        let id = chosen.id
+        let groups = model.sidebarGroups([:])
+        XCTAssertEqual(groups.archived.map(\.id), [id])
+        XCTAssertFalse(groups.rest.contains { $0.id == id })
+        // One with something to do stays among what needs attention.
+        let urgent = model.sidebarGroups([id: [.changes(1)]])
+        XCTAssertEqual(urgent.attention?.map(\.id), [id])
+        XCTAssertTrue(urgent.archived.isEmpty)
+    }
+
+    func testArchivedIsReadFromEveryServer() throws {
+        let json = #"{"id":2,"name":"r","full_name":"o/r","owner":{"id":3,"login":"o"},"archived":true}"#
+        // Forgejo, Gitea and GitHub name it alike.
+        XCTAssertEqual(try ForgejoClient.decoder.decode(ForgeRepo.self, from: Data(json.utf8)).archived, true)
+        XCTAssertEqual(GitLabClient.repo(["id": 1, "path": "r", "path_with_namespace": "o/r", "namespace": ["id": 2, "full_path": "o"], "archived": true])?.archived, true)
+    }
+
     /// Reads the clone again and draws every tab of it.
     private func drawAll(_ name: String) async {
         await app.model.refreshLocal()
