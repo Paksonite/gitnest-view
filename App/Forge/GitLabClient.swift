@@ -10,7 +10,7 @@ struct GitLabClient: ForgeService {
     let api: RestAPI
     var kind: ForgeKind { .gitlab }
 
-    init(host: String, token: String?, session: URLSession = .shared) {
+    init(host: String, token: String?, session: URLSession = .current) {
         self.host = host
         self.token = token
         var headers: [String: String] = [:]

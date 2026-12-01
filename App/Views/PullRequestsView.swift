@@ -263,13 +263,17 @@ struct PullDetail: View {
         }
         // Reload when the head moves or the pull request is merged, and keep
         // reading while one of its pipelines is running.
-        .task(id: "\(pull.head.sha)/\(pull.state)/\(pull.mergeCommitSHA ?? "")") {
+        // Pipelines of its commits that start later (a tag's release after
+        // the merge) are seen in the repository's own refresh.
+        .task(id: "\(pull.head.sha)/\(pull.state)/\(pull.mergeCommitSHA ?? "")/\(AppModel.liveRuns(of: pull, in: forge.runs))") {
+            let live = !AppModel.liveRuns(of: pull, in: forge.runs).isEmpty
             var first = true
             while !Task.isCancelled {
-                // What a hover has just read is not read again on the click.
-                await model.loadExtras(pull, in: repo, ifOlderThan: first ? 8 : 0)
+                // What a hover has just read is not read again on the click,
+                // unless a pipeline goes on.
+                await model.loadExtras(pull, in: repo, ifOlderThan: first && !live && !extra.isLive ? 8 : 0)
                 first = false
-                guard self.extra.isLive || !(forge.statuses[pull.head.sha]?.overall.isFinished ?? true) else { break }
+                guard live || self.extra.isLive || !(forge.statuses[pull.head.sha]?.overall.isFinished ?? true) else { break }
                 try? await Task.sleep(for: .seconds(4))
             }
         }

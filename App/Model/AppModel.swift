@@ -253,7 +253,7 @@ final class AppModel {
     /// server and not on every refresh.
     private var tokenCache: [String: String] = [:]
     /// How the servers are reached; tests put a canned server here.
-    @ObservationIgnored var session: URLSession = .shared
+    @ObservationIgnored var session: URLSession = .current
     @ObservationIgnored var jiraTokenCache: (key: String, token: String)?
     @ObservationIgnored var jiraAccountID: String?
     /// The name Start Work opens with (a ticket's key), once.
@@ -1247,6 +1247,14 @@ final class AppModel {
         let pushed = runs.filter { $0.trigger == "push" }
         if !pushed.isEmpty { return pushed }
         return runs.filter { $0.trigger != "pull_request" && $0.trigger != "schedule" }
+    }
+
+    /// The runs of a pull request's head or merge commit that are going on.
+    nonisolated static func liveRuns(of pull: PullRequest, in runs: [WorkflowRun]) -> [Int] {
+        runs.filter { run in
+            guard !run.state.isFinished, let sha = run.commitSHA, !sha.isEmpty else { return false }
+            return sha == pull.head.sha || (pull.merged == true && sha == pull.mergeCommitSHA)
+        }.map(\.id).sorted()
     }
 
     /// The newest scheduled run of each workflow: the repository's standing

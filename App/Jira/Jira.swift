@@ -63,7 +63,7 @@ struct JiraClient: Sendable {
     let site: URL
     let email: String
     let token: String
-    var session: URLSession = .shared
+    var session: URLSession = .current
 
     /// "team.atlassian.net" or a full URL.
     static func siteURL(_ text: String) -> URL? {

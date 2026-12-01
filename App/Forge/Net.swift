@@ -22,6 +22,20 @@ final class AuthGuard: NSObject, URLSessionTaskDelegate, Sendable {
     }
 }
 
+extension URLSession {
+    /// Asks the server every time. GitHub lets its answers be kept for a
+    /// minute ("max-age=60"), and the system then does not ask at all: a run
+    /// just started stays unseen. Here what is kept is only confirmed by its
+    /// ETag, which costs GitHub's hourly limit nothing while nothing changed,
+    /// and is kept in memory, not on disk.
+    static let current: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = URLCache(memoryCapacity: 64 << 20, diskCapacity: 0)
+        configuration.requestCachePolicy = .reloadRevalidatingCacheData
+        return URLSession(configuration: configuration)
+    }()
+}
+
 /// Opens a link that came from a server or a file: web pages and the
 /// editor only, never a file or another app's scheme.
 @MainActor

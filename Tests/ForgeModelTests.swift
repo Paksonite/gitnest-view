@@ -12,6 +12,27 @@ final class ForgeModelTests: XCTestCase {
         #"{"id":\#(id),"login":"\#(login)","full_name":"","avatar_url":"https://forge.example/avatars/\#(id)"}"#
     }
 
+    func testRunsThatStartAfterAMergeAreLive() throws {
+        func pull(merged: Bool) throws -> PullRequest {
+            try decode("""
+            {"id":1,"number":1,"user":\(user(3, "ann")),"title":"t","html_url":"https://forge.example/p/1","state":"\(merged ? "closed" : "open")","merged":\(merged),"merge_commit_sha":"m1",
+             "base":{"label":"main","ref":"main","sha":"b1","repo_id":2},"head":{"label":"x","ref":"x","sha":"h1","repo_id":2}}
+            """)
+        }
+        let runs: [WorkflowRun] = try decode("""
+        [{"id":4,"title":"Release","status":"running","commit_sha":"m1"},{"id":3,"title":"CI","status":"success","commit_sha":"m1"},
+         {"id":2,"title":"CI","status":"waiting","commit_sha":"h1"},{"id":1,"title":"CI","status":"running","commit_sha":"other"}]
+        """)
+        XCTAssertEqual(AppModel.liveRuns(of: try pull(merged: true), in: runs), [2, 4])
+        XCTAssertEqual(AppModel.liveRuns(of: try pull(merged: false), in: runs), [2])
+    }
+
+    func testAnswersAreAskedForAgain() {
+        let configuration = URLSession.current.configuration
+        XCTAssertEqual(configuration.requestCachePolicy, .reloadRevalidatingCacheData)
+        XCTAssertEqual(configuration.urlCache?.diskCapacity, 0, "answers of private servers stay off the disk")
+    }
+
     func testPullRequest() throws {
         let pulls: [PullRequest] = try decode("""
         [{"id":1,"number":1,"user":\(user(3, "ann")),"title":"Add notes","body":"Text.","labels":[],

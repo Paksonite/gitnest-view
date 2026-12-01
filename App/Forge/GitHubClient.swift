@@ -10,7 +10,7 @@ struct GitHubClient: ForgeService {
     let api: RestAPI
     var kind: ForgeKind { .github }
 
-    init(host: String, token: String?, session: URLSession = .shared) {
+    init(host: String, token: String?, session: URLSession = .current) {
         self.host = host
         self.token = token
         let base = host == "github.com" ? URL(string: "https://api.github.com/")! : URL(string: "https://\(host)/api/v3/")!
