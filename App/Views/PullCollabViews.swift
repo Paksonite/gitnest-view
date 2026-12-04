@@ -224,7 +224,7 @@ struct ConversationCard: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Theme.inset, in: RoundedRectangle(cornerRadius: 5))
                     }
-                    Text(LocalizedStringKey(entry.body)).font(.system(size: 12.5)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    MarkdownView(entry.body)
                 }
                 .padding(.vertical, 3)
                 .opacity(entry.resolved ? 0.6 : 1)
