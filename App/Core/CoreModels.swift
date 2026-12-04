@@ -281,6 +281,21 @@ struct LineRef: Codable, Hashable, Sendable {
     var Line: Int
 }
 
+/// A row of a drawn diff: a hunk's header (line nil) or one of its lines,
+/// with an identity unique across the whole diff.
+struct DiffItem: Identifiable, Hashable, Sendable {
+    var hunk: Int
+    var line: LineRef?
+
+    var id: String { line.map { "\($0.Hunk):\($0.Line)" } ?? "\(hunk)" }
+
+    static func items(of diff: FileDiff) -> [DiffItem] {
+        diff.hunks.enumerated().flatMap { h, hunk in
+            [DiffItem(hunk: h)] + hunk.rows.indices.map { DiffItem(hunk: h, line: LineRef(Hunk: h, Line: $0)) }
+        }
+    }
+}
+
 struct FileRef: Encodable, Sendable {
     var path: String
     var orig: String

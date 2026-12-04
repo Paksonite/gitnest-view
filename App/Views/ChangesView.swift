@@ -519,23 +519,29 @@ private struct DiffPane: View {
         GeometryReader { viewport in
         ScrollView([.vertical, .horizontal]) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(diff.hunks.enumerated()), id: \.offset) { h, hunk in
-                    Button {
-                        toggleHunk(h, hunk)
-                    } label: {
-                        Text(hunk.header)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(Theme.blue)
-                            .padding(.horizontal, 10)
-                            .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
-                            .background(Theme.blue.opacity(0.07))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Choose every changed line of this hunk")
-                    ForEach(Array(hunk.rows.enumerated()), id: \.offset) { i, line in
-                        DiffRow(line: line, chosen: chosen.contains(LineRef(Hunk: h, Line: i)))
-                            .onTapGesture { tap(LineRef(Hunk: h, Line: i), in: diff) }
+                // One flat list with an identity per line: nested ForEach
+                // rows keyed by their offset repeat across hunks, and a lazy
+                // stack then drops a later hunk's lines.
+                ForEach(DiffItem.items(of: diff)) { item in
+                    if let ref = item.line {
+                        let line = diff.hunks[ref.Hunk].rows[ref.Line]
+                        DiffRow(line: line, chosen: chosen.contains(ref))
+                            .onTapGesture { tap(ref, in: diff) }
+                    } else {
+                        let hunk = diff.hunks[item.hunk]
+                        Button {
+                            toggleHunk(item.hunk, hunk)
+                        } label: {
+                            Text(hunk.header)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(Theme.blue)
+                                .padding(.horizontal, 10)
+                                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                                .background(Theme.blue.opacity(0.07))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Choose every changed line of this hunk")
                     }
                 }
                 if diff.truncated {
