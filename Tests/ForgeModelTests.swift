@@ -143,4 +143,17 @@ final class ForgeModelTests: XCTestCase {
         XCTAssertEqual(ForgeAccount.normalize("ssh://git@forge.example.com:2222/ann"), "forge.example.com:2222")
         XCTAssertEqual(ForgeAccount.normalize("forge.example.com"), "forge.example.com")
     }
+
+    /// Two hunks of the same length (the case that lost the second hunk's
+    /// lines): every row drawn has its own identity, header and lines alike.
+    func testEveryDiffRowHasItsOwnIdentity() {
+        let line = FileDiff.Line(kind: " ", text: "x", old: 1, new: 1)
+        let hunk = FileDiff.Hunk(header: "@@", lines: Array(repeating: line, count: 7))
+        let diff = FileDiff(path: "f", staged: false, hunks: [hunk, hunk], binary: false, truncated: false, digest: "")
+        let items = DiffItem.items(of: diff)
+        XCTAssertEqual(items.count, 16)
+        XCTAssertEqual(Set(items.map(\.id)).count, 16)
+        XCTAssertEqual(items[8], DiffItem(hunk: 1))
+        XCTAssertEqual(items[15].line, LineRef(Hunk: 1, Line: 6))
+    }
 }
