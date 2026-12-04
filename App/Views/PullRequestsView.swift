@@ -229,7 +229,7 @@ struct PullDetail: View {
                         if pull.state == "open", pull.mergeable == false { ConflictCard(repo: repo, pull: pull) }
                         Card("Description") {
                             if let body = pull.body, !body.isEmpty {
-                                Text(LocalizedStringKey(body)).textSelection(.enabled)
+                                MarkdownView(body)
                             } else {
                                 Text("No description.").foregroundStyle(Theme.secondary)
                             }

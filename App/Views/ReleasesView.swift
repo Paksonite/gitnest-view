@@ -122,7 +122,7 @@ private struct ReleaseDetail: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 if let notes = release.body?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
-                    Card("Notes") { ReleaseNotes(text: notes) }
+                    Card("Notes") { MarkdownView(notes) }
                 }
                 if let source = moduleSource {
                     Card("Use it") {
@@ -206,40 +206,5 @@ private struct ReleaseDetail: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         model.toast(note)
-    }
-}
-
-/// Release notes in Markdown: headings, list items and paragraphs, with
-/// bold, code and links inside a line.
-private struct ReleaseNotes: View {
-    let text: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, raw in
-                let line = raw.trimmingCharacters(in: .whitespaces)
-                if line.isEmpty {
-                    Color.clear.frame(height: 2)
-                } else if line.hasPrefix("#") {
-                    inline(line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces))
-                        .font(.system(size: 13, weight: .semibold)).padding(.top, 4)
-                } else if let item = ["- ", "* ", "+ "].first(where: line.hasPrefix) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("•").foregroundStyle(Theme.tertiary)
-                        inline(String(line.dropFirst(item.count)))
-                    }
-                    .padding(.leading, raw.prefix { $0 == " " }.count >= 2 ? 16 : 0)
-                } else {
-                    inline(line)
-                }
-            }
-        }
-        .font(.system(size: 12.5))
-        .textSelection(.enabled)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func inline(_ line: String) -> Text {
-        Text((try? AttributedString(markdown: line, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(line))
     }
 }
