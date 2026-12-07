@@ -203,30 +203,41 @@ struct ConversationCard: View {
         } content: {
             if !loaded && entries.isEmpty { ProgressView().controlSize(.small) }
             if loaded && entries.isEmpty { Text("Nobody has written anything yet.").foregroundStyle(Theme.secondary) }
-            ForEach(entries) { entry in
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 6) {
-                        Text(entry.user?.displayName ?? "someone").font(.system(size: 12, weight: .semibold)).help(entry.user?.login ?? "")
-                        Text(entry.kind).font(.system(size: 11.5)).foregroundStyle(entry.tint)
-                        if entry.resolved { Badge(text: "resolved", color: Theme.green, filled: false) }
-                        if let when = entry.when { Text(when.relative).font(.system(size: 11.5)).foregroundStyle(Theme.tertiary) }
-                        Spacer(minLength: 0)
-                    }
-                    if let path = entry.path {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(path).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.secondary)
-                            ForEach(Array(entry.context.enumerated()), id: \.offset) { _, line in
-                                Text(line.isEmpty ? " " : line).font(.system(size: 11, design: .monospaced)).lineLimit(1)
-                                    .foregroundStyle(line.hasPrefix("+") ? Theme.green : line.hasPrefix("-") ? Theme.red : Theme.tertiary)
+            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                if index > 0 { HLine().padding(.vertical, 2) }
+                HStack(alignment: .top, spacing: 10) {
+                    let name = entry.user?.displayName ?? "someone"
+                    PersonMark(name: name, id: entry.user?.login, avatar: entry.user?.avatarURL.flatMap(URL.init(string:)), size: 28)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
+                            if let login = entry.user?.login, login != name {
+                                Text(login).font(.system(size: 11.5)).foregroundStyle(Theme.tertiary)
+                            }
+                            Text(entry.kind).font(.system(size: 11.5, weight: .medium)).foregroundStyle(entry.tint)
+                            if entry.resolved { Badge(text: "resolved", color: Theme.green, filled: false) }
+                            Spacer(minLength: 0)
+                            if let when = entry.when {
+                                Text(when.relative).font(.system(size: 11.5)).foregroundStyle(Theme.tertiary)
+                                    .help(when.formatted(date: .abbreviated, time: .shortened))
                             }
                         }
-                        .padding(7)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.inset, in: RoundedRectangle(cornerRadius: 5))
+                        if let path = entry.path {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(path).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.secondary)
+                                ForEach(Array(entry.context.enumerated()), id: \.offset) { _, line in
+                                    Text(line.isEmpty ? " " : line).font(.system(size: 11, design: .monospaced)).lineLimit(1)
+                                        .foregroundStyle(line.hasPrefix("+") ? Theme.green : line.hasPrefix("-") ? Theme.red : Theme.tertiary)
+                                }
+                            }
+                            .padding(7)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Theme.inset, in: RoundedRectangle(cornerRadius: 5))
+                        }
+                        MarkdownView(entry.body)
                     }
-                    MarkdownView(entry.body)
                 }
-                .padding(.vertical, 3)
+                .padding(.vertical, 4)
                 .opacity(entry.resolved ? 0.6 : 1)
             }
             VStack(alignment: .trailing, spacing: 6) {
