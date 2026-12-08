@@ -978,21 +978,59 @@ func PullSetting(ctx context.Context, dir string) string {
 	return PullUnset
 }
 
-// PullWith pulls the current branch: rebasing (uncommitted changes are put
-// aside and back), merging, or only fast-forwarding (PullFFOnly or
-// PullUnset).
+// PullWith pulls the current branch: rebasing, merging, or only
+// fast-forwarding (PullFFOnly or PullUnset). Uncommitted changes are put
+// aside and back in every mode; when they clash with what came in, the
+// pull still happens and a *KeptChanges error says where they are.
 func PullWith(ctx context.Context, dir, mode string) error {
-	args := []string{"pull", "-q"}
+	args := []string{"pull", "-q", "--autostash"}
 	switch mode {
 	case PullRebase:
-		args = append(args, "--rebase", "--autostash")
+		args = append(args, "--rebase")
 	case PullMerge:
-		args = append(args, "--no-rebase", "--no-edit", "--autostash")
+		args = append(args, "--no-rebase", "--no-edit")
 	default:
 		args = append(args, "--ff-only")
 	}
-	_, err := run(ctx, kNet, dir, nil, args...)
-	return err
+	before := stashTop(ctx, dir)
+	if _, err := run(ctx, kNet, dir, nil, args...); err != nil {
+		return err
+	}
+	if top := stashTop(ctx, dir); top != "" && top != before {
+		kept := &KeptChanges{}
+		if out, err := run(ctx, kRead, dir, nil, "diff", "--name-only", "--diff-filter=U"); err == nil {
+			for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
+				if l != "" {
+					kept.Conflicts = append(kept.Conflicts, l)
+				}
+			}
+		}
+		return kept
+	}
+	return nil
+}
+
+// KeptChanges: a pull went through, but the uncommitted changes it put
+// aside did not go back cleanly. They stay in a stash; Conflicts are the
+// files left with conflict markers (none when git left them only in the
+// stash, as a rebase does).
+type KeptChanges struct{ Conflicts []string }
+
+func (k *KeptChanges) Error() string {
+	if len(k.Conflicts) > 0 {
+		return "Pulled, but your uncommitted changes clash with the new commits in " + strings.Join(k.Conflicts, ", ") +
+			". Resolve them in Changes; a copy of your changes is also kept in Stashes."
+	}
+	return "Pulled, but your uncommitted changes did not go back cleanly. They are kept in Stashes."
+}
+
+// stashTop is the newest stash's id, "" when there is none.
+func stashTop(ctx context.Context, dir string) string {
+	out, err := run(ctx, kRead, dir, nil, "rev-parse", "-q", "--verify", "refs/stash")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
 }
 
 // UpstreamConflicts says which files would conflict when the current

@@ -163,7 +163,8 @@ struct ChangesView: View {
                     ForEach(staged) { row($0, staged: true) }
                 }
                 if !unstaged.isEmpty {
-                    section("Not in the commit", count: unstaged.count, action: ("Stage All", "plus.circle", {
+                    section("Not in the commit", count: unstaged.count, extra: ("Discard All", "arrow.uturn.backward", discardAll),
+                            action: ("Stage All", "plus.circle", {
                         Task { await model.stage([], all: true, in: repo) }
                     }))
                     ForEach(unstaged) { row($0, staged: false) }
@@ -188,18 +189,25 @@ struct ChangesView: View {
         }
         .onKeyPress(.delete) {
             guard let (file, isStaged) = selectedFile, !isStaged, !file.conflict else { return .ignored }
-            model.confirm(title: "Discard the changes in \(file.path)?", message: "This cannot be undone.", button: "Discard", destructive: true) {
-                Task { await model.discard([file], in: repo) }
-            }
+            askDiscard(file)
             return .handled
         }
     }
 
-    private func section(_ title: String, count: Int, tint: Color = Theme.tertiary, action: (String, String, () -> Void)?) -> some View {
+    private func section(_ title: String, count: Int, tint: Color = Theme.tertiary,
+                         extra: (String, String, () -> Void)? = nil, action: (String, String, () -> Void)?) -> some View {
         HStack(spacing: 6) {
             Text(title.uppercased()).font(.system(size: 10.5, weight: .semibold)).kerning(0.5).foregroundStyle(tint)
             Text("\(count)").font(.system(size: 10.5)).foregroundStyle(tint).monospacedDigit()
             Spacer()
+            if let extra {
+                Button(extra.0, systemImage: extra.1, action: extra.2)
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.secondary)
+                    .padding(.trailing, 4)
+            }
             if let action {
                 Button(action.0, systemImage: action.1, action: action.2)
                     .labelStyle(.titleAndIcon)
@@ -217,6 +225,28 @@ struct ChangesView: View {
         fileRow(file, staged: staged).id(Pick(path: file.path, staged: staged))
     }
 
+    /// Every change not in the commit goes back to the last commit (new
+    /// files are deleted), after asking.
+    private func discardAll() {
+        let files = unstaged.filter { !$0.conflict }
+        guard !files.isEmpty else { return }
+        let added = files.filter(\.untracked).count
+        var message = "\(files.count) \(files.count == 1 ? "file goes" : "files go") back to the last commit."
+        if added > 0 { message += " \(added) new \(added == 1 ? "file is" : "files are") deleted." }
+        model.confirm(title: "Discard all changes not in the commit?", message: message + " This cannot be undone.",
+                      button: "Discard All", destructive: true) {
+            Task { await model.discard(files, in: repo) }
+        }
+    }
+
+    private func askDiscard(_ file: ChangedFile) {
+        model.confirm(title: "Discard the changes in \(file.path)?",
+                      message: file.untracked ? "The new file is deleted. This cannot be undone." : "The file goes back to the last commit. This cannot be undone.",
+                      button: "Discard", destructive: true) {
+            Task { await model.discard([file], in: repo) }
+        }
+    }
+
     private func fileRow(_ file: ChangedFile, staged: Bool) -> some View {
         FileRow(file: file, staged: staged, selected: selected == Pick(path: file.path, staged: staged)) {
             selected = Pick(path: file.path, staged: staged)
@@ -225,13 +255,32 @@ struct ChangesView: View {
                 if staged { await model.unstage([file], in: repo) } else { await model.stage([file], in: repo) }
             }
         } discard: {
-            model.confirm(title: "Discard the changes in \(file.path)?",
-                          message: file.untracked ? "The new file is deleted. This cannot be undone." : "The file goes back to the last commit. This cannot be undone.",
-                          button: "Discard", destructive: true) {
-                Task { await model.discard([file], in: repo) }
-            }
+            askDiscard(file)
         } open: {
             if let clone = model.clone(of: repo) { openFile(clone, file.path) }
+        }
+        .contextMenu {
+            if !file.conflict {
+                Button(staged ? "Take Out of the Commit" : "Add to the Commit", systemImage: staged ? "minus" : "plus") {
+                    Task { if staged { await model.unstage([file], in: repo) } else { await model.stage([file], in: repo) } }
+                }
+            }
+            if !staged && !file.conflict {
+                Button("Discard Changes…", systemImage: "arrow.uturn.backward") { askDiscard(file) }
+            }
+            Divider()
+            Button("Open in Editor", systemImage: "pencil") {
+                if let clone = model.clone(of: repo) { openFile(clone, file.path) }
+            }
+            Button("Show in Finder", systemImage: "folder") {
+                if let clone = model.clone(of: repo) {
+                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: clone.path).appending(path: file.path)])
+                }
+            }
+            Button("Copy Path", systemImage: "doc.on.doc") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(file.path, forType: .string)
+            }
         }
     }
 
@@ -502,6 +551,17 @@ private struct DiffPane: View {
                     .help("Space stages or unstages the chosen file; ⇧-click chooses a range of lines")
             } else if !file.conflict {
                 let noun = diff?.folder != nil ? "Folder" : "File"
+                if !staged {
+                    Button("Discard \(noun)", systemImage: "arrow.uturn.backward") {
+                        model.confirm(title: "Discard the changes in \(file.path)?",
+                                      message: file.untracked ? "The new \(noun.lowercased()) is deleted. This cannot be undone." : "The file goes back to the last commit. This cannot be undone.",
+                                      button: "Discard", destructive: true) {
+                            Task { await model.discard([file], in: repo) }
+                        }
+                    }
+                    .buttonStyle(ChipButtonStyle())
+                    .fixedSize()
+                }
                 Button(staged ? "Unstage \(noun)" : "Stage \(noun)", systemImage: staged ? "minus" : "plus") {
                     Task {
                         if staged { await model.unstage([file], in: repo) } else { await model.stage([file], in: repo) }
