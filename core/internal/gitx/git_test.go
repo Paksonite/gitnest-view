@@ -529,3 +529,58 @@ func TestPullWithRebaseKeepsLocalChanges(t *testing.T) {
 		t.Errorf("uncommitted change lost: %q", b)
 	}
 }
+
+// A plain (fast-forward) pull puts uncommitted changes to files the new
+// commits also change aside and back, as long as the lines differ.
+func TestPullKeepsUncommittedChanges(t *testing.T) {
+	dir, other := behindRepo(t, "a\nb\nc\nd\ne\nf\ng\n")
+	commit(t, other, "f.txt", "a\nB\nc\nd\ne\nf\ng\n", "theirs")
+	git(t, other, "push", "-q", "origin", "main")
+	git(t, dir, "fetch", "-q")
+	writeFile(t, dir, "f.txt", "a\nb\nc\nd\ne\nF\ng\n")
+	if err := PullWith(bg, dir, PullUnset); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "f.txt")); string(b) != "a\nB\nc\nd\ne\nF\ng\n" {
+		t.Errorf("after the pull: %q", b)
+	}
+	if out := git(t, dir, "stash", "list"); out != "" {
+		t.Errorf("a stash was left behind: %q", out)
+	}
+}
+
+// When the same lines changed on both sides the pull still happens, and
+// the error says which files hold conflicts; the changes stay in a stash.
+func TestPullSaysWhereClashingChangesAre(t *testing.T) {
+	dir, other := behindRepo(t, "one\n")
+	commit(t, other, "f.txt", "theirs\n", "theirs")
+	git(t, other, "push", "-q", "origin", "main")
+	git(t, dir, "fetch", "-q")
+	writeFile(t, dir, "f.txt", "mine\n")
+	err := PullWith(bg, dir, PullUnset)
+	var kept *KeptChanges
+	if !errors.As(err, &kept) || len(kept.Conflicts) != 1 || kept.Conflicts[0] != "f.txt" {
+		t.Fatalf("got %v", err)
+	}
+	if in, _ := GetInfo(bg, dir); in.Behind != 0 {
+		t.Errorf("not pulled: %+v", in)
+	}
+	if out := git(t, dir, "stash", "list"); !strings.Contains(out, "autostash") {
+		t.Errorf("no stash kept: %q", out)
+	}
+}
+
+// behindRepo: a clone of a remote holding f.txt, and a second clone to
+// push new commits from.
+func behindRepo(t *testing.T, content string) (dir, other string) {
+	t.Helper()
+	remote := t.TempDir()
+	git(t, remote, "init", "-q", "--bare", "-b", "main")
+	dir = newRepo(t)
+	commit(t, dir, "f.txt", content, "base")
+	git(t, dir, "remote", "add", "origin", remote)
+	git(t, dir, "push", "-q", "-u", "origin", "main")
+	other = filepath.Join(t.TempDir(), "other")
+	git(t, filepath.Dir(other), "clone", "-q", remote, other)
+	return dir, other
+}

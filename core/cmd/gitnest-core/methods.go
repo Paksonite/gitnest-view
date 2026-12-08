@@ -291,6 +291,11 @@ func register(srv *rpc.Server) {
 		if err != nil && mode == gitx.PullUnset && strings.Contains(err.Error(), "fast-forward") {
 			return nil, &rpc.Error{Code: -32011, Message: "The branch and the server both have new commits. Pull with a rebase or a merge."}
 		}
+		// Pulled, with the uncommitted changes in conflict or in a stash.
+		var kept *gitx.KeptChanges
+		if errors.As(err, &kept) {
+			return nil, &rpc.Error{Code: -32012, Message: kept.Error()}
+		}
 		return nil, err
 	})
 

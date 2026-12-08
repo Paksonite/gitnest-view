@@ -872,6 +872,9 @@ final class AppModel {
         let before = clone.behind
         do {
             try await core.run(action.rawValue, RepoParams(path: clone.path, auth: auth(host: slug.host, forURL: clone.remote.url)))
+        } catch CoreClient.CoreError.rpc(-32012, let message) {
+            // Pulled; the uncommitted changes need a look.
+            toast("\(repo.name): \(message)", .info)
         } catch {
             toast("\(action == .pull ? "Pull" : "Fetch") failed in \(repo.name): \(error.localizedDescription)", .error)
         }
