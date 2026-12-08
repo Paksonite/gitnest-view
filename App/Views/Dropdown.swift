@@ -104,16 +104,38 @@ struct DropdownLayer: View {
 
 struct DropdownHeader: View {
     let text: String
+    /// A refresh button at the end of the header; the menu stays open.
+    var refresh: (() -> Void)?
+    var refreshing = false
+    var refreshHelp = "Refresh"
 
     var body: some View {
-        Text(text.uppercased())
-            .font(.system(size: 10, weight: .semibold))
-            .kerning(0.5)
-            .foregroundStyle(Theme.tertiary)
-            .lineLimit(1)
-            .padding(.horizontal, 8)
-            .padding(.top, 7)
-            .padding(.bottom, 3)
+        HStack(spacing: 4) {
+            Text(text.uppercased())
+                .font(.system(size: 10, weight: .semibold))
+                .kerning(0.5)
+                .foregroundStyle(Theme.tertiary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            if let refresh {
+                Group {
+                    if refreshing {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Button(refreshHelp, systemImage: "arrow.clockwise", action: refresh)
+                            .labelStyle(.iconOnly).buttonStyle(.plain)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Theme.secondary)
+                            .contentShape(Rectangle())
+                    }
+                }
+                .frame(width: 18, height: 14)
+                .help(refreshHelp)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 7)
+        .padding(.bottom, 3)
     }
 }
 

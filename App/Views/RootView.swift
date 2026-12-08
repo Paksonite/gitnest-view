@@ -436,7 +436,10 @@ struct WorkspaceList: View {
 
     var body: some View {
         ForEach(model.accounts) { account in
-            DropdownHeader(text: account.host)
+            DropdownHeader(text: account.host,
+                           refresh: { Task { await model.refreshWorkspaces() } },
+                           refreshing: model.refreshingWorkspaces,
+                           refreshHelp: "Refresh the organisations on \(account.host)")
             ForEach(model.workspaces.filter { $0.host == account.host }) { workspace in
                 DropdownItem(
                     title: workspace.title,

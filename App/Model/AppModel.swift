@@ -150,6 +150,8 @@ final class AppModel {
 
     // The forge
     private(set) var workspaces: [Workspace] = []
+    /// The organisation list is being read again, on request or on its beat.
+    private(set) var refreshingWorkspaces = false
     private(set) var workspace: Workspace?
     private(set) var repos: [ForgeRepo] = []
     private(set) var reposError: String?
@@ -419,6 +421,8 @@ final class AppModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(120))
                 guard Self.onScreen else { continue }
+                // New organisations show up without a restart.
+                await self?.refreshWorkspaces()
                 await self?.loadRepos(quiet: true)
                 await self?.refreshOverview()
             }
@@ -633,6 +637,17 @@ final class AppModel {
         }
         // Remembered, so the same workspace opens next time, also offline.
         if reachable, let workspace { defaults.set(try? JSONEncoder().encode(workspace), forKey: Key.workspace) }
+    }
+
+    /// The organisation list read again; one read at a time.
+    func refreshWorkspaces() async {
+        guard isSetUp, !refreshingWorkspaces else { return }
+        refreshingWorkspaces = true
+        defer { refreshingWorkspaces = false }
+        let before = workspace?.id
+        await loadWorkspaces()
+        // The open organisation is gone: show the one that took its place.
+        if workspace?.id != before { await loadRepos(quiet: false) }
     }
 
     func select(_ workspace: Workspace) {
